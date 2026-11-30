@@ -1,0 +1,829 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net: Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptionalId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]*$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser()
+        && 'email' in request.auth.token
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'guys26166@gmail.com';
+    }
+
+    function isTeacher() {
+      return isVerifiedUser() && (
+        isBootstrapAdmin() ||
+        exists(/databases/$(database)/documents/teachers/$(request.auth.uid))
+      );
+    }
+
+    function isValidCefr(level) {
+      return level in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['listening', 'reading', 'writing', 'grammar', 'vocabulary', 'assessment'];
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidMapList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is map);
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUser(data) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'email', 'role', 'cefrLevel',
+        'xp', 'streakDays', 'lessonsCompleted', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'displayName', 'email', 'role', 'cefrLevel',
+        'xp', 'streakDays', 'lessonsCompleted', 'assignedTeacherId',
+        'longestStreak', 'lastActiveDate', 'claimedChallengeIds', 'leaderboardOptIn',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+      && data.role in ['student', 'teacher']
+      && isValidCefr(data.cefrLevel)
+      && data.xp is number && data.xp >= 0 && data.xp <= 1000000
+      && data.streakDays is number && data.streakDays >= 0 && data.streakDays <= 10000
+      && data.lessonsCompleted is number && data.lessonsCompleted >= 0 && data.lessonsCompleted <= 10000
+      && (!('assignedTeacherId' in data) || isValidOptionalId(data.assignedTeacherId))
+      && (!('longestStreak' in data) || (data.longestStreak is number && data.longestStreak >= 0 && data.longestStreak <= 10000))
+      && (!('lastActiveDate' in data) || (data.lastActiveDate is string && data.lastActiveDate.matches('^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+      && (!('claimedChallengeIds' in data) || isValidStringList(data.claimedChallengeIds, 100))
+      && (!('leaderboardOptIn' in data) || data.leaderboardOptIn is bool)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'cefrLevel', 'xp', 'streakDays',
+        'longestStreak', 'lessonsCompleted', 'optedIn', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'displayName', 'cefrLevel', 'xp', 'streakDays',
+        'longestStreak', 'lessonsCompleted', 'optedIn', 'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+      && isValidCefr(data.cefrLevel)
+      && data.xp is number && data.xp >= 0 && data.xp <= 1000000
+      && data.streakDays is number && data.streakDays >= 0 && data.streakDays <= 10000
+      && data.longestStreak is number && data.longestStreak >= 0 && data.longestStreak <= 10000
+      && data.lessonsCompleted is number && data.lessonsCompleted >= 0 && data.lessonsCompleted <= 10000
+      && data.optedIn is bool
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidVocabWord(data) {
+      return data.keys().hasAll([
+        'id', 'studentId', 'term', 'partOfSpeech', 'definition',
+        'example', 'cefrLevel', 'masteryLevel', 'nextReviewDate',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'studentId', 'term', 'partOfSpeech', 'definition',
+        'example', 'cefrLevel', 'masteryLevel', 'nextReviewDate',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.studentId)
+      && data.term is string && data.term.size() >= 1 && data.term.size() <= 80
+      && data.partOfSpeech in ['noun', 'verb', 'adjective', 'adverb', 'idiom', 'phrasal_verb']
+      && data.definition is string && data.definition.size() >= 2 && data.definition.size() <= 500
+      && data.example is string && data.example.size() >= 2 && data.example.size() <= 500
+      && isValidCefr(data.cefrLevel)
+      && data.masteryLevel is number && data.masteryLevel >= 0 && data.masteryLevel <= 5
+      && data.nextReviewDate is string && data.nextReviewDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidTeacher(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'grantedBy', 'createdAt'])
+      && data.keys().hasOnly(['uid', 'email', 'displayName', 'grantedBy', 'createdAt'])
+      && isValidId(data.uid)
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+      && isValidId(data.grantedBy)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidWritingType(wt) {
+      return wt in ['daily_challenge', 'paragraph', 'essay', 'email', 'story', 'general'];
+    }
+
+    function isValidMaterial(data) {
+      return data.keys().hasAll([
+        'id', 'title', 'category', 'cefrLevel', 'durationMinutes', 'summary',
+        'lessonBody', 'audioScript', 'defaultAccent', 'audioUrl', 'writingPrompt',
+        'keyExamples', 'quizQuestions', 'fillInGaps', 'isPublished',
+        'teacherId', 'teacherName', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'title', 'category', 'cefrLevel', 'durationMinutes', 'summary',
+        'lessonBody', 'audioScript', 'defaultAccent', 'audioUrl', 'writingPrompt',
+        'keyExamples', 'quizQuestions', 'fillInGaps', 'topic', 'writingType',
+        'vocabularyNotes', 'trueFalseQuestions', 'isPublished',
+        'teacherId', 'teacherName', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+      && isValidCategory(data.category)
+      && isValidCefr(data.cefrLevel)
+      && data.durationMinutes is number && data.durationMinutes >= 1 && data.durationMinutes <= 240
+      && data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 500
+      && data.lessonBody is string && data.lessonBody.size() >= 10 && data.lessonBody.size() <= 8000
+      && data.audioScript is string && data.audioScript.size() <= 8000
+      && data.defaultAccent in ['en-US', 'en-GB']
+      && data.audioUrl is string && data.audioUrl.size() <= 500
+      && !(data.audioUrl.lower().matches('^data:.*') || data.audioUrl.lower().matches('^blob:.*'))
+      && data.writingPrompt is string && data.writingPrompt.size() <= 2000
+      && isValidStringList(data.keyExamples, 20)
+      && isValidMapList(data.quizQuestions, 20)
+      && isValidMapList(data.fillInGaps, 15)
+      && (!('topic' in data) || (data.topic is string && data.topic.size() <= 60))
+      && (!('writingType' in data) || isValidWritingType(data.writingType))
+      && (!('vocabularyNotes' in data) || isValidMapList(data.vocabularyNotes, 20))
+      && (!('trueFalseQuestions' in data) || isValidMapList(data.trueFalseQuestions, 15))
+      && data.isPublished is bool
+      && isValidId(data.teacherId)
+      && data.teacherName is string && data.teacherName.size() >= 1 && data.teacherName.size() <= 80
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAssignment(data) {
+      return data.keys().hasAll([
+        'id', 'studentId', 'studentName', 'teacherId', 'teacherName',
+        'materialId', 'materialTitle', 'dueDate', 'status', 'score',
+        'maxScore', 'teacherNote', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'studentId', 'studentName', 'teacherId', 'teacherName',
+        'materialId', 'materialTitle', 'dueDate', 'status', 'score',
+        'maxScore', 'teacherNote', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.studentId)
+      && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80
+      && isValidId(data.teacherId)
+      && data.teacherName is string && data.teacherName.size() >= 1 && data.teacherName.size() <= 80
+      && isValidId(data.materialId)
+      && data.materialTitle is string && data.materialTitle.size() >= 2 && data.materialTitle.size() <= 120
+      && data.dueDate is string && data.dueDate.size() >= 4 && data.dueDate.size() <= 40
+      && data.status in ['assigned', 'in_progress', 'completed']
+      && data.score is number && data.score >= 0 && data.score <= 1000
+      && data.maxScore is number && data.maxScore >= 0 && data.maxScore <= 1000
+      && (data.status != 'completed' || data.maxScore == 0 || data.score <= data.maxScore)
+      && data.teacherNote is string && data.teacherNote.size() <= 600
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidProgress(data) {
+      return data.keys().hasAll([
+        'id', 'studentId', 'studentName', 'teacherId', 'materialId', 'materialTitle',
+        'category', 'cefrLevel', 'status', 'score', 'maxScore', 'xpEarned',
+        'answers', 'gapAnswers', 'teacherFeedback', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'studentId', 'studentName', 'teacherId', 'materialId', 'materialTitle',
+        'category', 'cefrLevel', 'status', 'score', 'maxScore', 'xpEarned',
+        'answers', 'gapAnswers', 'teacherFeedback', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.studentId)
+      && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80
+      && isValidOptionalId(data.teacherId)
+      && isValidId(data.materialId)
+      && data.materialTitle is string && data.materialTitle.size() >= 2 && data.materialTitle.size() <= 120
+      && isValidCategory(data.category)
+      && isValidCefr(data.cefrLevel)
+      && data.status in ['in_progress', 'completed']
+      && data.score is number && data.score >= 0 && data.score <= 1000
+      && data.maxScore is number && data.maxScore >= 1 && data.maxScore <= 1000
+      && data.score <= data.maxScore
+      && data.xpEarned is number && data.xpEarned >= 0 && data.xpEarned <= 5000
+      && data.answers is list && data.answers.size() <= 20 && (data.answers.size() == 0 || (data.answers[0] is number && data.answers[0] >= 0))
+      && isValidStringList(data.gapAnswers, 15)
+      && data.teacherFeedback is string && data.teacherFeedback.size() <= 1000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidWritingSubmission(data) {
+      return data.keys().hasAll([
+        'id', 'studentId', 'studentName', 'teacherId', 'materialId', 'materialTitle',
+        'cefrLevel', 'responseText', 'wordCount', 'status', 'score',
+        'teacherFeedback', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'studentId', 'studentName', 'teacherId', 'materialId', 'materialTitle',
+        'cefrLevel', 'responseText', 'wordCount', 'status', 'score',
+        'teacherFeedback', 'writingType', 'aiScore', 'aiFeedbackSummary',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.studentId)
+      && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80
+      && isValidOptionalId(data.teacherId)
+      && isValidId(data.materialId)
+      && data.materialTitle is string && data.materialTitle.size() >= 2 && data.materialTitle.size() <= 120
+      && isValidCefr(data.cefrLevel)
+      && data.responseText is string && data.responseText.size() >= 10 && data.responseText.size() <= 10000
+      && data.wordCount is number && data.wordCount >= 1 && data.wordCount <= 5000
+      && data.status in ['submitted', 'reviewed']
+      && data.score is number && data.score >= 0 && data.score <= 100
+      && data.teacherFeedback is string && data.teacherFeedback.size() <= 2000
+      && (!('writingType' in data) || isValidWritingType(data.writingType))
+      && (!('aiScore' in data) || (data.aiScore is number && data.aiScore >= 0 && data.aiScore <= 100))
+      && (!('aiFeedbackSummary' in data) || (data.aiFeedbackSummary is string && data.aiFeedbackSummary.size() <= 2000))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidGameSession(data) {
+      return data.keys().hasAll([
+        'id', 'studentId', 'mode', 'score', 'roundReached',
+        'wordsSolved', 'accuracy', 'xpEarned', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'studentId', 'mode', 'score', 'roundReached',
+        'wordsSolved', 'accuracy', 'xpEarned', 'createdAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.studentId)
+      && data.mode in ['classic', 'timed', 'mastery']
+      && data.score is number && data.score >= 0 && data.score <= 1000000
+      && data.roundReached is number && data.roundReached >= 1 && data.roundReached <= 100
+      && data.wordsSolved is number && data.wordsSolved >= 0 && data.wordsSolved <= 500
+      && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100
+      && data.xpEarned is number && data.xpEarned >= 0 && data.xpEarned <= 5000
+      && data.createdAt is timestamp;
+    }
+
+    function isValidSpeakingSession(data) {
+      return data.keys().hasAll([
+        'id', 'sessionId', 'studentId', 'studentUid', 'studentName', 'teacherId',
+        'scenarioId', 'scenarioTitle', 'scenarioType', 'cefrLevel', 'accent',
+        'turnsCount', 'duration', 'grammarScore', 'vocabularyScore',
+        'pronunciationScore', 'fluencyScore', 'overallScore',
+        'summaryFeedback', 'feedback', 'transcript', 'status', 'requestId',
+        'xpEarned', 'startedAt', 'endedAt', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'sessionId', 'studentId', 'studentUid', 'studentName', 'teacherId',
+        'scenarioId', 'scenarioTitle', 'scenarioType', 'cefrLevel', 'accent',
+        'turnsCount', 'duration', 'grammarScore', 'vocabularyScore',
+        'pronunciationScore', 'fluencyScore', 'overallScore',
+        'summaryFeedback', 'feedback', 'transcript', 'status', 'requestId',
+        'xpEarned', 'startedAt', 'endedAt', 'createdAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.sessionId)
+      && data.sessionId == data.id
+      && isValidId(data.studentId)
+      && isValidId(data.studentUid)
+      && data.studentUid == data.studentId
+      && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80
+      && isValidOptionalId(data.teacherId)
+      && isValidId(data.scenarioId)
+      && data.scenarioTitle is string && data.scenarioTitle.size() >= 2 && data.scenarioTitle.size() <= 120
+      && data.scenarioType in ['everyday', 'real_life', 'job_interview', 'challenge', 'pronunciation']
+      && isValidCefr(data.cefrLevel)
+      && data.accent in ['en-US', 'en-GB']
+      && data.turnsCount is number && data.turnsCount >= 0 && data.turnsCount <= 100
+      && (data.status != 'completed' || data.turnsCount >= 1)
+      && data.duration is number && data.duration >= 0 && data.duration <= 14400
+      && data.grammarScore is number && data.grammarScore >= 0 && data.grammarScore <= 100
+      && data.vocabularyScore is number && data.vocabularyScore >= 0 && data.vocabularyScore <= 100
+      && data.pronunciationScore is number && data.pronunciationScore >= 0 && data.pronunciationScore <= 100
+      && data.fluencyScore is number && data.fluencyScore >= 0 && data.fluencyScore <= 100
+      && data.overallScore is number && data.overallScore >= 0 && data.overallScore <= 100
+      && data.summaryFeedback is string && data.summaryFeedback.size() <= 1500
+      && data.feedback is string && data.feedback.size() <= 2000
+      && data.transcript is string && data.transcript.size() <= 8000
+      && data.status in ['completed', 'failed', 'interrupted']
+      && isValidId(data.requestId)
+      && data.xpEarned is number && data.xpEarned >= 0 && data.xpEarned <= 5000
+      && (data.status == 'completed' || data.xpEarned == 0)
+      && data.startedAt is timestamp
+      && data.endedAt is timestamp
+      && data.createdAt is timestamp;
+    }
+
+    function isValidGarmentColor(c) {
+      return c in [
+        'obsidian', 'slate_navy', 'cloud_white', 'royal_blue', 'hot_pink',
+        'soft_lilac', 'emerald_teal', 'crimson', 'warm_sand', 'olive_drab'
+      ];
+    }
+
+    function isValidFluentraverseCharacter(data) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'gender', 'skinTone', 'faceShape', 'eyeShape', 'eyeColor',
+        'eyebrowStyle', 'noseShape', 'lipShape', 'lipTint', 'earShape', 'facialDetail',
+        'hairStyle', 'hairColor', 'facialHair', 'topStyle', 'topColor', 'bottomStyle',
+        'bottomColor', 'shoeStyle', 'shoeColor', 'glasses', 'watch', 'hat', 'jewelry',
+        'bag', 'voiceProfileId', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'displayName', 'gender', 'skinTone', 'faceShape', 'eyeShape', 'eyeColor',
+        'eyebrowStyle', 'noseShape', 'lipShape', 'lipTint', 'earShape', 'facialDetail',
+        'hairStyle', 'hairColor', 'facialHair', 'topStyle', 'topColor', 'bottomStyle',
+        'bottomColor', 'shoeStyle', 'shoeColor', 'glasses', 'watch', 'hat', 'jewelry',
+        'bag', 'voiceProfileId', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+      && data.gender in ['male', 'female']
+      && data.skinTone in ['porcelain', 'ivory', 'peach', 'olive', 'caramel', 'chestnut', 'espresso', 'obsidian']
+      && data.faceShape in ['oval', 'square', 'round', 'heart', 'diamond', 'chiseled']
+      && data.eyeShape in ['almond', 'round', 'hooded', 'upturned', 'wide']
+      && data.eyeColor in ['dark_brown', 'amber', 'hazel', 'emerald', 'ocean_blue', 'steel_gray', 'violet', 'ice_blue']
+      && data.eyebrowStyle in ['natural', 'arched', 'straight', 'thick', 'sharp']
+      && data.noseShape in ['classic', 'button', 'aquiline', 'broad', 'refined']
+      && data.lipShape in ['balanced', 'full', 'thin', 'cupid', 'wide']
+      && data.lipTint in ['natural', 'rose', 'berry', 'coral', 'mocha']
+      && data.earShape in ['standard', 'small', 'pointed', 'gauged']
+      && data.facialDetail in ['none', 'freckles', 'beauty_mark', 'freckles_blush', 'scar', 'cyber_mark']
+      && data.hairStyle in [
+        'buzz_cut', 'high_fade', 'taper_crop', 'spiky_textured', 'pixie_cut', 'side_part',
+        'curly_afro', 'wavy_bob', 'messy_curls', 'curtain_bangs', 'textured_pompadour',
+        'long_straight', 'long_wavy', 'high_ponytail', 'twin_braids', 'dreadlocks_tied'
+      ]
+      && data.hairColor in [
+        'jet_black', 'espresso_brown', 'chestnut', 'honey_blonde', 'platinum',
+        'auburn_copper', 'burgundy', 'neon_pink', 'electric_lilac', 'cyber_teal'
+      ]
+      && data.facialHair in ['none', 'stubble', 'goatee', 'trimmed_beard', 'full_beard', 'mustache']
+      && data.topStyle in [
+        'tshirt_crew', 'tshirt_graphic', 'hoodie_pullover', 'hoodie_zip',
+        'shirt_oxford', 'shirt_polo', 'jacket_bomber', 'jacket_blazer', 'jacket_leather'
+      ]
+      && isValidGarmentColor(data.topColor)
+      && data.bottomStyle in [
+        'jeans_slim', 'jeans_relaxed', 'trousers_tailored', 'trousers_cargo',
+        'shorts_chino', 'shorts_athletic', 'skirt_pleated', 'skirt_pencil'
+      ]
+      && isValidGarmentColor(data.bottomColor)
+      && data.shoeStyle in [
+        'sneakers_runner', 'sneakers_hightop', 'formal_oxford', 'formal_loafer',
+        'boots_chelsea', 'boots_combat'
+      ]
+      && isValidGarmentColor(data.shoeColor)
+      && data.glasses in ['none', 'round_wire', 'wayfarer', 'aviator', 'visor_holo', 'cat_eye']
+      && data.watch in ['none', 'classic_leather', 'smart_chrono', 'gold_link', 'neon_band']
+      && data.hat in ['none', 'baseball_cap', 'beanie', 'fedora', 'beret', 'headset_lab']
+      && data.jewelry in ['none', 'silver_chain', 'gold_pendant', 'pearl_studs', 'hoop_earrings', 'layered_rings']
+      && data.bag in ['none', 'backpack', 'crossbody', 'tote', 'tech_sling']
+      && data.voiceProfileId in [
+        'us_male_warm', 'us_male_crisp', 'us_female_bright', 'us_female_calm',
+        'uk_male_scholar', 'uk_male_upbeat', 'uk_female_poised', 'uk_female_lively'
+      ]
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser() && (isOwner(userId) || isTeacher());
+
+      allow list: if isVerifiedUser() && (
+        isBootstrapAdmin() ||
+        existing().assignedTeacherId == request.auth.uid
+      );
+
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().role == 'student'
+            && incoming().xp == 0
+            && incoming().lessonsCompleted == 0
+            && (!('assignedTeacherId' in incoming()) || incoming().assignedTeacherId == '')) ||
+          (incoming().role == 'teacher' && (isBootstrapAdmin() || exists(/databases/$(database)/documents/teachers/$(request.auth.uid))))
+        );
+
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().xp >= existing().xp
+            && incoming().xp - existing().xp <= 5000
+            && incoming().lessonsCompleted >= existing().lessonsCompleted
+            && incoming().lessonsCompleted - existing().lessonsCompleted <= 5
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'xp', 'streakDays', 'longestStreak', 'lastActiveDate',
+              'lessonsCompleted', 'claimedChallengeIds', 'leaderboardOptIn', 'updatedAt'
+            ])
+          ) ||
+          (
+            isTeacher()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['cefrLevel', 'assignedTeacherId', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isBootstrapAdmin();
+    }
+
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (
+        isOwner(userId) ||
+        isTeacher() ||
+        (resource != null && existing().optedIn == true)
+      );
+
+      allow list: if isSignedIn() && (
+        existing().optedIn == true ||
+        isBootstrapAdmin()
+      );
+
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidLeaderboardEntry(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(userId));
+
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidLeaderboardEntry(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'cefrLevel', 'xp', 'streakDays',
+              'longestStreak', 'lessonsCompleted', 'optedIn', 'updatedAt'
+            ])
+          ) ||
+          (
+            isTeacher()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['cefrLevel', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isBootstrapAdmin());
+    }
+
+    match /vocabWords/{wordId} {
+      allow get: if isValidId(wordId) && isVerifiedUser() && (
+        isTeacher() ||
+        (resource != null && existing().studentId == request.auth.uid) ||
+        (resource == null && wordId.matches('^vocab_' + request.auth.uid + '_.*'))
+      );
+
+      allow list: if isVerifiedUser() && (
+        existing().studentId == request.auth.uid ||
+        isBootstrapAdmin()
+      );
+
+      allow create: if isValidId(wordId)
+        && isVerifiedUser()
+        && isValidVocabWord(incoming())
+        && incoming().id == wordId
+        && incoming().studentId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(wordId)
+        && isVerifiedUser()
+        && isValidVocabWord(incoming())
+        && existing().studentId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().studentId == existing().studentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'term', 'partOfSpeech', 'definition', 'example',
+          'cefrLevel', 'masteryLevel', 'nextReviewDate', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(wordId) && isVerifiedUser() && (
+        isTeacher() ||
+        (resource != null && existing().studentId == request.auth.uid)
+      );
+    }
+
+    match /teachers/{teacherId} {
+      allow get: if isValidId(teacherId) && (isOwner(teacherId) || isTeacher());
+      allow list: if isBootstrapAdmin();
+      allow create: if isValidId(teacherId)
+        && isTeacher()
+        && isValidTeacher(incoming())
+        && incoming().uid == teacherId
+        && incoming().grantedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(teacherId));
+      allow delete: if isValidId(teacherId) && isBootstrapAdmin();
+    }
+
+    match /materials/{materialId} {
+      allow get: if isValidId(materialId) && isSignedIn() && (
+        isTeacher() ||
+        (resource != null && (
+          existing().isPublished == true ||
+          existing().teacherId == request.auth.uid
+        ))
+      );
+
+      allow list: if isSignedIn() && (
+        existing().isPublished == true ||
+        existing().teacherId == request.auth.uid ||
+        isBootstrapAdmin()
+      );
+
+      allow create: if isValidId(materialId)
+        && isTeacher()
+        && isValidMaterial(incoming())
+        && incoming().id == materialId
+        && incoming().teacherId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(materialId)
+        && isTeacher()
+        && isValidMaterial(incoming())
+        && incoming().id == existing().id
+        && incoming().teacherId == existing().teacherId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'cefrLevel', 'durationMinutes', 'summary',
+          'lessonBody', 'audioScript', 'defaultAccent', 'audioUrl', 'writingPrompt',
+          'keyExamples', 'quizQuestions', 'fillInGaps', 'topic', 'writingType',
+          'vocabularyNotes', 'trueFalseQuestions', 'isPublished', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(materialId) && isTeacher();
+    }
+
+    match /assignments/{assignmentId} {
+      allow get: if isValidId(assignmentId) && isVerifiedUser() && (
+        isTeacher() ||
+        (resource != null && existing().studentId == request.auth.uid) ||
+        (resource == null && assignmentId.matches('^asgn_' + request.auth.uid + '_.*'))
+      );
+
+      allow list: if isVerifiedUser() && (
+        existing().studentId == request.auth.uid ||
+        existing().teacherId == request.auth.uid ||
+        isBootstrapAdmin()
+      );
+
+      allow create: if isValidId(assignmentId)
+        && isTeacher()
+        && isValidAssignment(incoming())
+        && incoming().id == assignmentId
+        && incoming().teacherId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(incoming().studentId))
+        && exists(/databases/$(database)/documents/materials/$(incoming().materialId));
+
+      allow update: if isValidId(assignmentId)
+        && isVerifiedUser()
+        && isValidAssignment(incoming())
+        && incoming().id == existing().id
+        && incoming().studentId == existing().studentId
+        && incoming().teacherId == existing().teacherId
+        && incoming().materialId == existing().materialId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            existing().studentId == request.auth.uid
+            && existing().status != 'completed'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'score', 'maxScore', 'updatedAt'])
+          ) ||
+          (
+            isTeacher()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['dueDate', 'status', 'score', 'maxScore', 'teacherNote', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(assignmentId) && isTeacher();
+    }
+
+    match /progress/{progressId} {
+      allow get: if isValidId(progressId) && isVerifiedUser() && (
+        isTeacher() ||
+        (resource != null && existing().studentId == request.auth.uid) ||
+        (resource == null && progressId.matches('^' + request.auth.uid + '_.*'))
+      );
+
+      allow list: if isVerifiedUser() && (
+        existing().studentId == request.auth.uid ||
+        existing().teacherId == request.auth.uid ||
+        isBootstrapAdmin()
+      );
+
+      allow create: if isValidId(progressId)
+        && isVerifiedUser()
+        && isValidProgress(incoming())
+        && incoming().id == progressId
+        && incoming().studentId == request.auth.uid
+        && incoming().teacherFeedback == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          exists(/databases/$(database)/documents/materials/$(incoming().materialId))
+          || incoming().materialId.matches('^mat-reading-[a-zA-Z0-9_\\-]+$')
+          || incoming().materialId.matches('^ai-reading-[a-zA-Z0-9_\\-]+$')
+        );
+
+      allow update: if isValidId(progressId)
+        && isVerifiedUser()
+        && isValidProgress(incoming())
+        && incoming().id == existing().id
+        && incoming().studentId == existing().studentId
+        && incoming().materialId == existing().materialId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            existing().studentId == request.auth.uid
+            && existing().status != 'completed'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'score', 'maxScore', 'xpEarned', 'answers', 'gapAnswers', 'updatedAt'])
+          ) ||
+          (
+            isTeacher()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['teacherFeedback', 'teacherId', 'score', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(progressId) && isTeacher();
+    }
+
+    match /writingSubmissions/{submissionId} {
+      allow get: if isValidId(submissionId) && isVerifiedUser() && (
+        isTeacher() ||
+        (resource != null && existing().studentId == request.auth.uid) ||
+        (resource == null && submissionId.matches('^write_' + request.auth.uid + '_.*'))
+      );
+
+      allow list: if isVerifiedUser() && (
+        existing().studentId == request.auth.uid ||
+        existing().teacherId == request.auth.uid ||
+        isBootstrapAdmin()
+      );
+
+      allow create: if isValidId(submissionId)
+        && isVerifiedUser()
+        && isValidWritingSubmission(incoming())
+        && incoming().id == submissionId
+        && incoming().studentId == request.auth.uid
+        && incoming().status == 'submitted'
+        && incoming().score == 0
+        && incoming().teacherFeedback == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          exists(/databases/$(database)/documents/materials/$(incoming().materialId))
+          || incoming().materialId.matches('^ielts-[a-zA-Z0-9_\\-]+$')
+          || incoming().materialId.matches('^ai-essay-[a-zA-Z0-9_\\-]+$')
+        );
+
+      allow update: if isValidId(submissionId)
+        && isTeacher()
+        && isValidWritingSubmission(incoming())
+        && incoming().id == existing().id
+        && incoming().studentId == existing().studentId
+        && incoming().materialId == existing().materialId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'score', 'teacherFeedback', 'teacherId', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(submissionId) && isTeacher();
+    }
+
+    match /gameSessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isVerifiedUser() && (
+        isTeacher() ||
+        (resource != null && existing().studentId == request.auth.uid) ||
+        (resource == null && sessionId.matches('^game_' + request.auth.uid + '_.*'))
+      );
+
+      allow list: if isVerifiedUser() && (
+        existing().studentId == request.auth.uid ||
+        isBootstrapAdmin()
+      );
+
+      allow create: if isValidId(sessionId)
+        && isVerifiedUser()
+        && isValidGameSession(incoming())
+        && incoming().id == sessionId
+        && incoming().studentId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow delete: if isValidId(sessionId) && isBootstrapAdmin();
+    }
+
+    match /speakingSessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isVerifiedUser() && (
+        isTeacher() ||
+        (resource != null && existing().studentId == request.auth.uid) ||
+        (resource == null && sessionId.matches('^spk_' + request.auth.uid + '_.*'))
+      );
+
+      allow list: if isVerifiedUser() && (
+        existing().studentId == request.auth.uid ||
+        existing().teacherId == request.auth.uid ||
+        isBootstrapAdmin()
+      );
+
+      allow create: if isValidId(sessionId)
+        && isVerifiedUser()
+        && isValidSpeakingSession(incoming())
+        && incoming().id == sessionId
+        && incoming().sessionId == sessionId
+        && incoming().studentId == request.auth.uid
+        && incoming().studentUid == request.auth.uid
+        && incoming().endedAt == request.time
+        && incoming().createdAt == request.time;
+
+      allow delete: if isValidId(sessionId) && isBootstrapAdmin();
+    }
+
+    match /fluentraverseCharacters/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser() && (isOwner(userId) || isTeacher());
+      allow list: if isBootstrapAdmin();
+
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidFluentraverseCharacter(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidFluentraverseCharacter(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(userId) && isVerifiedUser() && (isOwner(userId) || isBootstrapAdmin());
+    }
+  }
+}

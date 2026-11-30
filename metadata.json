@@ -1,0 +1,8 @@
+{
+  "name": "Fluentra",
+  "description": "Interactive English learning platform with structured lessons, teacher management, real-time progress tracking, and Lexicon Arena word-strategy gameplay.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

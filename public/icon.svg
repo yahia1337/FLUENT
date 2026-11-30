@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="fluentraGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#101D35" />
+      <stop offset="60%" stop-color="#1D4ED8" />
+      <stop offset="100%" stop-color="#14B8A6" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#fluentraGrad)" />
+  <!-- Stylized F -->
+  <path d="M156 128 H356 V188 H228 V240 H332 V296 H228 V384 H156 Z" fill="#FFFFFF" />
+  <!-- Subtle glowing dot on top right -->
+  <circle cx="384" cy="128" r="28" fill="#14B8A6" opacity="0.9" />
+</svg>

@@ -1,0 +1,996 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Private user account profile for a Fluentra student or teacher.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "teacher"]
+        },
+        "cefrLevel": {
+          "type": "string",
+          "enum": ["A1", "A2", "B1", "B2", "C1", "C2"]
+        },
+        "xp": {
+          "type": "number"
+        },
+        "streakDays": {
+          "type": "number"
+        },
+        "lessonsCompleted": {
+          "type": "number"
+        },
+        "assignedTeacherId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "longestStreak": {
+          "type": "number"
+        },
+        "lastActiveDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 16
+        },
+        "claimedChallengeIds": {
+          "type": "array"
+        },
+        "leaderboardOptIn": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "role",
+        "cefrLevel",
+        "xp",
+        "streakDays",
+        "lessonsCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Trusted registry document granting verified teacher privileges.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "grantedBy", "createdAt"]
+    },
+    "LearningMaterial": {
+      "title": "LearningMaterial",
+      "description": "Structured English lesson, listening exercise, reading passage, writing prompt, or assessment created by a teacher.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["listening", "reading", "writing", "grammar", "vocabulary", "assessment"]
+        },
+        "cefrLevel": {
+          "type": "string",
+          "enum": ["A1", "A2", "B1", "B2", "C1", "C2"]
+        },
+        "durationMinutes": {
+          "type": "number"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 500
+        },
+        "lessonBody": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 8000
+        },
+        "audioScript": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 8000
+        },
+        "defaultAccent": {
+          "type": "string",
+          "enum": ["en-US", "en-GB"]
+        },
+        "audioUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "writingPrompt": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "keyExamples": {
+          "type": "array"
+        },
+        "quizQuestions": {
+          "type": "array"
+        },
+        "fillInGaps": {
+          "type": "array"
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "writingType": {
+          "type": "string",
+          "enum": ["daily_challenge", "paragraph", "essay", "email", "story", "general"]
+        },
+        "vocabularyNotes": {
+          "type": "array"
+        },
+        "trueFalseQuestions": {
+          "type": "array"
+        },
+        "isPublished": {
+          "type": "boolean"
+        },
+        "teacherId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teacherName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "category",
+        "cefrLevel",
+        "durationMinutes",
+        "summary",
+        "lessonBody",
+        "audioScript",
+        "defaultAccent",
+        "audioUrl",
+        "writingPrompt",
+        "keyExamples",
+        "quizQuestions",
+        "fillInGaps",
+        "isPublished",
+        "teacherId",
+        "teacherName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Assignment": {
+      "title": "Assignment",
+      "description": "Material assigned by a teacher to a specific student.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "teacherId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teacherName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "materialId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "materialTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "dueDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["assigned", "in_progress", "completed"]
+        },
+        "score": {
+          "type": "number"
+        },
+        "maxScore": {
+          "type": "number"
+        },
+        "teacherNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "studentId",
+        "studentName",
+        "teacherId",
+        "teacherName",
+        "materialId",
+        "materialTitle",
+        "dueDate",
+        "status",
+        "score",
+        "maxScore",
+        "teacherNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProgressRecord": {
+      "title": "ProgressRecord",
+      "description": "Private student lesson completion, listening/quiz scores, and teacher feedback record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "teacherId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "materialId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "materialTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["listening", "reading", "writing", "grammar", "vocabulary", "assessment"]
+        },
+        "cefrLevel": {
+          "type": "string",
+          "enum": ["A1", "A2", "B1", "B2", "C1", "C2"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["in_progress", "completed"]
+        },
+        "score": {
+          "type": "number"
+        },
+        "maxScore": {
+          "type": "number"
+        },
+        "xpEarned": {
+          "type": "number"
+        },
+        "answers": {
+          "type": "array"
+        },
+        "gapAnswers": {
+          "type": "array"
+        },
+        "teacherFeedback": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "studentId",
+        "studentName",
+        "teacherId",
+        "materialId",
+        "materialTitle",
+        "category",
+        "cefrLevel",
+        "status",
+        "score",
+        "maxScore",
+        "xpEarned",
+        "answers",
+        "gapAnswers",
+        "teacherFeedback",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WritingSubmission": {
+      "title": "WritingSubmission",
+      "description": "Student essay or writing response submitted for teacher grading and feedback.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "teacherId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "materialId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "materialTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "cefrLevel": {
+          "type": "string",
+          "enum": ["A1", "A2", "B1", "B2", "C1", "C2"]
+        },
+        "responseText": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10000
+        },
+        "wordCount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["submitted", "reviewed"]
+        },
+        "score": {
+          "type": "number"
+        },
+        "teacherFeedback": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "writingType": {
+          "type": "string",
+          "enum": ["daily_challenge", "paragraph", "essay", "email", "story", "general"]
+        },
+        "aiScore": {
+          "type": "number"
+        },
+        "aiFeedbackSummary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "studentId",
+        "studentName",
+        "teacherId",
+        "materialId",
+        "materialTitle",
+        "cefrLevel",
+        "responseText",
+        "wordCount",
+        "status",
+        "score",
+        "teacherFeedback",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GameSession": {
+      "title": "GameSession",
+      "description": "Private student Lexicon Arena 2D word-strategy game session record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["classic", "timed", "mastery"]
+        },
+        "score": {
+          "type": "number"
+        },
+        "roundReached": {
+          "type": "number"
+        },
+        "wordsSolved": {
+          "type": "number"
+        },
+        "accuracy": {
+          "type": "number"
+        },
+        "xpEarned": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "studentId",
+        "mode",
+        "score",
+        "roundReached",
+        "wordsSolved",
+        "accuracy",
+        "xpEarned",
+        "createdAt"
+      ]
+    },
+    "SpeakingSession": {
+      "title": "SpeakingSession",
+      "description": "AI-powered English conversation, pronunciation, and fluency assessment session.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "teacherId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "scenarioId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "scenarioTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "scenarioType": {
+          "type": "string",
+          "enum": ["everyday", "real_life", "job_interview", "challenge", "pronunciation"]
+        },
+        "cefrLevel": {
+          "type": "string",
+          "enum": ["A1", "A2", "B1", "B2", "C1", "C2"]
+        },
+        "accent": {
+          "type": "string",
+          "enum": ["en-US", "en-GB"]
+        },
+        "turnsCount": {
+          "type": "number"
+        },
+        "duration": {
+          "type": "number"
+        },
+        "grammarScore": {
+          "type": "number"
+        },
+        "vocabularyScore": {
+          "type": "number"
+        },
+        "pronunciationScore": {
+          "type": "number"
+        },
+        "fluencyScore": {
+          "type": "number"
+        },
+        "overallScore": {
+          "type": "number"
+        },
+        "summaryFeedback": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1500
+        },
+        "feedback": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "transcript": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 8000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed", "failed", "interrupted"]
+        },
+        "requestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "xpEarned": {
+          "type": "number"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "sessionId",
+        "studentId",
+        "studentUid",
+        "studentName",
+        "teacherId",
+        "scenarioId",
+        "scenarioTitle",
+        "scenarioType",
+        "cefrLevel",
+        "accent",
+        "turnsCount",
+        "duration",
+        "grammarScore",
+        "vocabularyScore",
+        "pronunciationScore",
+        "fluencyScore",
+        "overallScore",
+        "summaryFeedback",
+        "feedback",
+        "transcript",
+        "status",
+        "requestId",
+        "xpEarned",
+        "startedAt",
+        "endedAt",
+        "createdAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "PII-free opt-in student ranking entry displaying XP, streak, and CEFR level.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "cefrLevel": {
+          "type": "string",
+          "enum": ["A1", "A2", "B1", "B2", "C1", "C2"]
+        },
+        "xp": {
+          "type": "number"
+        },
+        "streakDays": {
+          "type": "number"
+        },
+        "longestStreak": {
+          "type": "number"
+        },
+        "lessonsCompleted": {
+          "type": "number"
+        },
+        "optedIn": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "cefrLevel",
+        "xp",
+        "streakDays",
+        "longestStreak",
+        "lessonsCompleted",
+        "optedIn",
+        "updatedAt"
+      ]
+    },
+    "VocabWord": {
+      "title": "VocabWord",
+      "description": "Private student vocabulary notebook word entry with spaced repetition metadata.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "term": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "partOfSpeech": {
+          "type": "string",
+          "enum": ["noun", "verb", "adjective", "adverb", "idiom", "phrasal_verb"]
+        },
+        "definition": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500
+        },
+        "example": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500
+        },
+        "cefrLevel": {
+          "type": "string",
+          "enum": ["A1", "A2", "B1", "B2", "C1", "C2"]
+        },
+        "masteryLevel": {
+          "type": "number"
+        },
+        "nextReviewDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "studentId",
+        "term",
+        "partOfSpeech",
+        "definition",
+        "example",
+        "cefrLevel",
+        "masteryLevel",
+        "nextReviewDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FluentraverseCharacter": {
+      "title": "FluentraverseCharacter",
+      "description": "Custom 3D character appearance, wardrobe, accessories, and English voice profile saved per authenticated student.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "gender": { "type": "string", "enum": ["male", "female"] },
+        "skinTone": { "type": "string", "enum": ["porcelain", "ivory", "peach", "olive", "caramel", "chestnut", "espresso", "obsidian"] },
+        "faceShape": { "type": "string", "enum": ["oval", "square", "round", "heart", "diamond", "chiseled"] },
+        "eyeShape": { "type": "string", "enum": ["almond", "round", "hooded", "upturned", "wide"] },
+        "eyeColor": { "type": "string", "enum": ["dark_brown", "amber", "hazel", "emerald", "ocean_blue", "steel_gray", "violet", "ice_blue"] },
+        "eyebrowStyle": { "type": "string", "enum": ["natural", "arched", "straight", "thick", "sharp"] },
+        "noseShape": { "type": "string", "enum": ["classic", "button", "aquiline", "broad", "refined"] },
+        "lipShape": { "type": "string", "enum": ["balanced", "full", "thin", "cupid", "wide"] },
+        "lipTint": { "type": "string", "enum": ["natural", "rose", "berry", "coral", "mocha"] },
+        "earShape": { "type": "string", "enum": ["standard", "small", "pointed", "gauged"] },
+        "facialDetail": { "type": "string", "enum": ["none", "freckles", "beauty_mark", "freckles_blush", "scar", "cyber_mark"] },
+        "hairStyle": { "type": "string", "enum": ["buzz_cut", "high_fade", "taper_crop", "spiky_textured", "pixie_cut", "side_part", "curly_afro", "wavy_bob", "messy_curls", "curtain_bangs", "textured_pompadour", "long_straight", "long_wavy", "high_ponytail", "twin_braids", "dreadlocks_tied"] },
+        "hairColor": { "type": "string", "enum": ["jet_black", "espresso_brown", "chestnut", "honey_blonde", "platinum", "auburn_copper", "burgundy", "neon_pink", "electric_lilac", "cyber_teal"] },
+        "facialHair": { "type": "string", "enum": ["none", "stubble", "goatee", "trimmed_beard", "full_beard", "mustache"] },
+        "topStyle": { "type": "string", "enum": ["tshirt_crew", "tshirt_graphic", "hoodie_pullover", "hoodie_zip", "shirt_oxford", "shirt_polo", "jacket_bomber", "jacket_blazer", "jacket_leather"] },
+        "topColor": { "type": "string", "enum": ["obsidian", "slate_navy", "cloud_white", "royal_blue", "hot_pink", "soft_lilac", "emerald_teal", "crimson", "warm_sand", "olive_drab"] },
+        "bottomStyle": { "type": "string", "enum": ["jeans_slim", "jeans_relaxed", "trousers_tailored", "trousers_cargo", "shorts_chino", "shorts_athletic", "skirt_pleated", "skirt_pencil"] },
+        "bottomColor": { "type": "string", "enum": ["obsidian", "slate_navy", "cloud_white", "royal_blue", "hot_pink", "soft_lilac", "emerald_teal", "crimson", "warm_sand", "olive_drab"] },
+        "shoeStyle": { "type": "string", "enum": ["sneakers_runner", "sneakers_hightop", "formal_oxford", "formal_loafer", "boots_chelsea", "boots_combat"] },
+        "shoeColor": { "type": "string", "enum": ["obsidian", "slate_navy", "cloud_white", "royal_blue", "hot_pink", "soft_lilac", "emerald_teal", "crimson", "warm_sand", "olive_drab"] },
+        "glasses": { "type": "string", "enum": ["none", "round_wire", "wayfarer", "aviator", "visor_holo", "cat_eye"] },
+        "watch": { "type": "string", "enum": ["none", "classic_leather", "smart_chrono", "gold_link", "neon_band"] },
+        "hat": { "type": "string", "enum": ["none", "baseball_cap", "beanie", "fedora", "beret", "headset_lab"] },
+        "jewelry": { "type": "string", "enum": ["none", "silver_chain", "gold_pendant", "pearl_studs", "hoop_earrings", "layered_rings"] },
+        "bag": { "type": "string", "enum": ["none", "backpack", "crossbody", "tote", "tech_sling"] },
+        "voiceProfileId": { "type": "string", "enum": ["us_male_warm", "us_male_crisp", "us_female_bright", "us_female_calm", "uk_male_scholar", "uk_male_upbeat", "uk_female_poised", "uk_female_lively"] },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "gender",
+        "skinTone",
+        "faceShape",
+        "eyeShape",
+        "eyeColor",
+        "eyebrowStyle",
+        "noseShape",
+        "lipShape",
+        "lipTint",
+        "earShape",
+        "facialDetail",
+        "hairStyle",
+        "hairColor",
+        "facialHair",
+        "topStyle",
+        "topColor",
+        "bottomStyle",
+        "bottomColor",
+        "shoeStyle",
+        "shoeColor",
+        "glasses",
+        "watch",
+        "hat",
+        "jewelry",
+        "bag",
+        "voiceProfileId",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private user profile and role metadata isolated per user."
+    },
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/Teacher" },
+      "description": "Trusted registry of authorized Fluentra teachers."
+    },
+    "/materials/{materialId}": {
+      "schema": { "$ref": "#/entities/LearningMaterial" },
+      "description": "Structured English learning materials across listening, reading, writing, grammar, vocabulary, and assessment."
+    },
+    "/assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/Assignment" },
+      "description": "Teacher-to-student material assignments."
+    },
+    "/progress/{progressId}": {
+      "schema": { "$ref": "#/entities/ProgressRecord" },
+      "description": "Private student lesson progress, listening/quiz scores, and teacher feedback."
+    },
+    "/writingSubmissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/WritingSubmission" },
+      "description": "Private student writing assignment submissions and teacher reviews."
+    },
+    "/gameSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/GameSession" },
+      "description": "Private student Lexicon Arena 2D game performance logs."
+    },
+    "/speakingSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/SpeakingSession" },
+      "description": "Private student AI speaking practice and fluency assessment logs."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "PII-free opt-in study leaderboard entries keyed by user ID."
+    },
+    "/vocabWords/{wordId}": {
+      "schema": { "$ref": "#/entities/VocabWord" },
+      "description": "Private student vocabulary notebook entries and spaced repetition schedules."
+    },
+    "/fluentraverseCharacters/{userId}": {
+      "schema": { "$ref": "#/entities/FluentraverseCharacter" },
+      "description": "Custom 3D character appearance, wardrobe, accessories, and English voice profile isolated per student."
+    }
+  }
+}

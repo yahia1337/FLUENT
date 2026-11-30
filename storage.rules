@@ -1,0 +1,40 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isVerifiedUser() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidAudioUpload() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 8 * 1024 * 1024
+        && request.resource.contentType.matches('audio/.*');
+    }
+
+    // Teacher-uploaded listening lesson audio files
+    match /materials/audio/{teacherUid}/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if isVerifiedUser()
+        && request.auth.uid == teacherUid
+        && fileName.size() <= 128
+        && isValidAudioUpload();
+      allow delete: if isVerifiedUser() && request.auth.uid == teacherUid;
+    }
+
+    // Student-recorded speaking audio artifacts (keyed strictly by Firebase UID)
+    match /speaking/audio/{studentUid}/{fileName} {
+      allow read: if isVerifiedUser() && request.auth.uid == studentUid;
+      allow write: if isVerifiedUser()
+        && request.auth.uid == studentUid
+        && fileName.size() <= 128
+        && isValidAudioUpload();
+      allow delete: if isVerifiedUser() && request.auth.uid == studentUid;
+    }
+
+    // Default deny everything else
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
